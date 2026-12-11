@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Standby Device</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Standby">
+<meta name="theme-color" content="#0c0d10">
+<meta name="claude:search" content="Standby Device: a full-screen desk display for an old phone on a stand: a big clock with the date and weather, a focus timer with work and break rounds, a short list of today's tasks, and a dim red night clock for the bedside. Dark, glowing digits like a radio alarm clock or a smart display.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, glanceable, lives on a desk all day
+   IDEA: a bedside radio clock / smart display, phone in landscape on a stand
+   PICTURE: the giant time itself, filling the screen
+   COLOUR and TYPE: deep night ink, warm white digits, one amber accent; Space Grotesk digits + Inter
+   LAYOUT: one mode at a time, tab bar at the bottom edge, safe areas respected */
+:root{color-scheme:dark;--bg:#0c0d10;--ink:#f3efe6;--dim:#8a8778;--line:#24262c;--acc:#ffb547;--card:#15171c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.app{height:100%;display:grid;grid-template-rows:1fr auto}
+.view{display:none;height:100%;padding:16px clamp(16px,4vw,48px);overflow:hidden}
+.view.on{display:flex}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<style>
+#clock{flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:4px}
+.time{font:700 clamp(64px,26vw,240px)/0.9 "Space Grotesk",sans-serif;letter-spacing:-0.04em;font-variant-numeric:tabular-nums;display:flex;align-items:baseline}
+.time .col{color:var(--acc);animation:blink 2s steps(1) infinite;margin:0 .02em}
+.time small{font-size:.22em;color:var(--dim);margin-left:.25em;letter-spacing:0;font-weight:500}
+@keyframes blink{50%{opacity:.25}}
+.date{font:500 clamp(18px,3.4vw,30px)/1.2 "Space Grotesk",sans-serif;color:var(--dim)}
+.greet{font-size:clamp(14px,2vw,18px);color:var(--dim);margin-top:6px}
+.wx{font:500 clamp(16px,2.6vw,22px)/1.2 "Space Grotesk",sans-serif;color:var(--ink);margin-top:8px;min-height:1.2em}
+.next{margin-top:10px;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 14px;display:none}
+.next.on{display:inline-block}
+</style>
+<section class="view on" id="clock">
+  <div class="time" id="t"><span id="hh">--</span><span class="col">:</span><span id="mm">--</span><small id="ap"></small></div>
+  <div class="date" id="d"></div>
+  <div class="greet" id="g"></div>
+  <div class="wx" id="wx"></div>
+  <div class="next" id="nx"></div>
+</section>
+
+<style>
+#focus{align-items:center;justify-content:center;gap:clamp(20px,5vw,64px);flex-wrap:wrap}
+.ring{position:relative;width:min(62vh,62vw,320px);aspect-ratio:1}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .in{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.left{font:700 clamp(40px,11vw,76px)/1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.phase{color:var(--acc);font-weight:500;margin-top:4px}
+.ctl{display:flex;flex-direction:column;gap:12px;min-width:200px}
+.big{background:var(--acc);color:#1a1205;font-weight:700;border-radius:14px;min-height:52px;padding:0 22px;font-size:18px}
+.row{display:flex;gap:8px}
+.chip{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:12px;font-size:15px}
+.chip.sel{border-color:var(--acc);color:var(--acc)}
+.done{color:var(--dim);font-size:14px;text-align:center}
+</style>
+<section class="view" id="focus">
+  <div class="ring">
+    <svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="none" stroke="var(--line)" stroke-width="5"/>
+    <circle id="arc" cx="50" cy="50" r="45" fill="none" stroke="var(--acc)" stroke-width="5" stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="0"/></svg>
+    <div class="in"><div class="left" id="fl">25:00</div><div class="phase" id="fp">Focus</div></div>
+  </div>
+  <div class="ctl">
+    <button class="big" id="fgo">Start</button>
+    <div class="row"><button class="chip sel" data-m="25">25 min</button><button class="chip" data-m="50">50 min</button><button class="chip" data-m="15">15 min</button></div>
+    <div class="row"><button class="chip" id="fskip">Skip</button><button class="chip" id="freset">Reset</button></div>
+    <div class="done" id="fc">0 focus rounds today</div>
+  </div>
+</section>
+
+<style>
+#tasks{flex-direction:column;max-width:720px;margin:0 auto;width:100%;gap:10px}
+#tasks h2{margin:0;font:700 28px/1.1 "Space Grotesk",sans-serif}
+.add{display:flex;gap:8px}
+.add input{flex:1;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:0 14px;min-height:46px;user-select:text;-webkit-user-select:text}
+.add button{min-width:64px;border-radius:12px;background:var(--acc);color:#1a1205;font-weight:700}
+#list{list-style:none;margin:0;padding:0;overflow-y:auto;flex:1}
+#list li{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);min-height:50px}
+#list li button.ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--dim);flex:none}
+#list li.x button.ck{background:var(--acc);border-color:var(--acc)}
+#list li.x span{color:var(--dim);text-decoration:line-through}
+#list li span{flex:1;font-size:17px}
+#list li button.rm{color:var(--dim);width:44px;height:44px;font-size:22px}
+.empty{color:var(--dim);padding:20px 0}
+</style>
+<section class="view" id="tasks">
+  <h2>Today</h2>
+  <form class="add" id="af"><input id="ai" placeholder="Add a task" autocomplete="off" enterkeyhint="done"><button>Add</button></form>
+  <ul id="list"></ul>
+</section>
+
+<style>
+#night{justify-content:center;align-items:center;background:#000}
+.nt{font:500 clamp(60px,24vw,220px)/1 "Space Grotesk",sans-serif;color:#7a1a10;font-variant-numeric:tabular-nums;letter-spacing:-0.03em;transition:color 1s}
+.nhint{position:absolute;bottom:calc(64px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#3a0d08;font-size:13px}
+</style>
+<section class="view" id="night">
+  <div class="nt" id="nt">--:--</div>
+  <div class="nhint">Tap the time to brighten or dim</div>
+</section>
+
+<style>
+nav{display:flex;justify-content:center;gap:6px;padding:6px 12px 8px;border-top:1px solid var(--line);transition:opacity .4s}
+nav button{min-height:44px;padding:0 18px;border-radius:12px;color:var(--dim);font-weight:500}
+nav button.on{color:var(--ink);background:var(--card)}
+body.nightmode nav{opacity:.15;border-color:#111}
+body.nightmode{background:#000}
+</style>
+<nav id="nav">
+  <button class="on" data-v="clock">Clock</button>
+  <button data-v="focus">Focus</button>
+  <button data-v="tasks">Tasks</button>
+  <button data-v="night">Night</button>
+</nav>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const pad=n=>String(n).padStart(2,'0');
+const todayKey=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+let h24=store.get('h24',false);
+const NAME='Walid'; // change to your name, or '' for no name
+const hi=w=>NAME?w+', '+NAME:w;
+
+// views
+const setView=v=>{document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id===v));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+ document.body.classList.toggle('nightmode',v==='night');store.set('view',v);keepAwake()};
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+
+// clock
+function tick(){
+ const n=new Date();let h=n.getHours();const ap=h<12?'AM':'PM';
+ const hs=h24?pad(h):String(h%12||12);
+ $('#hh').textContent=hs;$('#mm').textContent=pad(n.getMinutes());$('#ap').textContent=h24?'':ap;
+ $('#nt').textContent=hs+':'+pad(n.getMinutes());
+ $('#d').textContent=n.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+ $('#g').textContent=h<5?'Late night':h<12?hi('Good morning'):h<17?hi('Good afternoon'):h<21?hi('Good evening'):'Wind down time';
+ const open=tasks.filter(t=>!t.x);
+ $('#nx').textContent=open.length?'Next: '+open[0].t+(open.length>1?'  ·  +'+(open.length-1)+' more':''):'';
+ $('#nx').classList.toggle('on',open.length>0);
+}
+$('#t').addEventListener('click',()=>{h24=!h24;store.set('h24',h24);tick()});
+
+// night brightness
+const shades=['#3a0d08','#7a1a10','#c0301c'];let sh=store.get('sh',1);
+const applySh=()=>{$('#nt').style.color=shades[sh]};
+$('#nt').addEventListener('click',()=>{sh=(sh+1)%shades.length;store.set('sh',sh);applySh()});
+
+// tasks
+let tasks=store.get('tasks',[]);
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderTasks(){
+ $('#list').innerHTML=tasks.length?tasks.map((t,i)=>`<li class="${t.x?'x':''}"><button class="ck" data-i="${i}" aria-label="Done"></button><span>${esc(t.t)}</span><button class="rm" data-r="${i}" aria-label="Remove">×</button></li>`).join(''):'<li class="empty">Nothing yet. Add what you want to get done today.</li>';
+ store.set('tasks',tasks);tick();
+}
+$('#af').addEventListener('submit',e=>{e.preventDefault();const v=$('#ai').value.trim();if(!v)return;tasks.push({t:v,x:false});$('#ai').value='';renderTasks()});
+$('#list').addEventListener('click',e=>{const c=e.target.closest('[data-i]'),r=e.target.closest('[data-r]');
+ if(c){tasks[+c.dataset.i].x=!tasks[+c.dataset.i].x;renderTasks()} if(r){tasks.splice(+r.dataset.r,1);renderTasks()}});
+
+// focus timer
+let mins=store.get('mins',25),phase='Focus',left=mins*60,total=left,end=null,iv=null;
+let rounds=store.get('rounds',{d:todayKey(),n:0});if(rounds.d!==todayKey())rounds={d:todayKey(),n:0};
+const C=282.7;
+function drawF(){const m=Math.floor(left/60),s=left%60;$('#fl').textContent=pad(m)+':'+pad(s);$('#fp').textContent=phase;
+ $('#arc').style.strokeDashoffset=String(C*(1-left/total));$('#arc').style.stroke=phase==='Focus'?'var(--acc)':'#6fd3a8';
+ $('#fc').textContent=rounds.n+' focus round'+(rounds.n===1?'':'s')+' today';$('#fgo').textContent=iv?'Pause':'Start';
+ document.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('sel',+b.dataset.m===mins))}
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.25,.5].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.2,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.2);o.start(a.currentTime+t);o.stop(a.currentTime+t+.2)})}catch(e){}}
+function nextPhase(auto){
+ if(phase==='Focus'){if(auto){rounds.n++;store.set('rounds',rounds)}phase=rounds.n%4===0&&rounds.n?'Long break':'Break';total=left=(phase==='Break'?5:15)*60}
+ else{phase='Focus';total=left=mins*60}
+ if(auto)beep();
+}
+function run(){end=Date.now()+left*1000;iv=setInterval(()=>{left=Math.max(0,Math.round((end-Date.now())/1000));if(left===0){nextPhase(true);end=Date.now()+left*1000}drawF()},250)}
+function stop(){clearInterval(iv);iv=null}
+$('#fgo').addEventListener('click',()=>{if(iv)stop();else run();drawF()});
+$('#fskip').addEventListener('click',()=>{const was=!!iv;stop();nextPhase(false);if(was)run();drawF()});
+$('#freset').addEventListener('click',()=>{stop();phase='Focus';total=left=mins*60;drawF()});
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{mins=+b.dataset.m;store.set('mins',mins);if(phase==='Focus'&&!iv){total=left=mins*60}drawF()}));
+
+// keep screen awake where allowed
+let lock=null;
+async function keepAwake(){try{if('wakeLock' in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>{lock=null})}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')keepAwake()});
+document.addEventListener('click',keepAwake,{once:true});
+
+
+// weather (Open-Meteo, no key). Uses phone location if allowed, else Amman.
+const WMO={0:'Clear',1:'Mostly clear',2:'Partly cloudy',3:'Cloudy',45:'Fog',48:'Fog',51:'Drizzle',53:'Drizzle',55:'Drizzle',61:'Rain',63:'Rain',65:'Heavy rain',71:'Snow',73:'Snow',75:'Heavy snow',80:'Showers',81:'Showers',82:'Heavy showers',95:'Thunderstorm',96:'Thunderstorm',99:'Thunderstorm'};
+let loc=store.get('loc',{lat:31.95,lon:35.93,name:'Amman'});
+async function weather(){
+ try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1`);
+  const j=await r.json();const c=j.current,d=j.daily;
+  $('#wx').textContent=`${Math.round(c.temperature_2m)}° ${WMO[c.weather_code]||''}  ·  H ${Math.round(d.temperature_2m_max[0])}°  L ${Math.round(d.temperature_2m_min[0])}°`;
+ }catch(e){$('#wx').textContent=''}
+}
+try{navigator.geolocation&&navigator.geolocation.getCurrentPosition(p=>{loc={lat:+p.coords.latitude.toFixed(2),lon:+p.coords.longitude.toFixed(2),name:''};store.set('loc',loc);weather()},()=>{},{timeout:8000})}catch(e){}
+weather();setInterval(weather,15*60*1000);
+
+applySh();renderTasks();drawF();setView(store.get('view','clock'));
+setInterval(tick,1000);tick();
+}
+</script>
+</body>
+</html>
